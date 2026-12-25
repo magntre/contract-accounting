@@ -38,7 +38,8 @@ Each release has notes that say what a caller has to do, written from
 
 `./dev breaking` compares the `.proto` files with `main` and with the last release. A break against `main`
 passes only when the change adds a line starting with `- ` under `## Breaking changes` in those notes, where it
-is reviewed with the change. A break against the last release needs such a line to be there. The release
+is reviewed with the change, and the added lines name each broken package in backticks, such as
+`magntre.bank.v1`. A break against the last release needs the same of the lines that release did not have. The release
 that carries it gets the version number [Versions](#versions) asks for, which the check does not judge. No tool
 sees a break of the written behaviour, so the same line is added by hand.
 

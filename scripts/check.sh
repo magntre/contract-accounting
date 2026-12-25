@@ -80,6 +80,21 @@ for page in docs/plugins/*.md; do
   for name in $(grep -ohE '`[A-Z][A-Za-z0-9]*[a-z][A-Za-z0-9]*`' "$page" | tr -d '`' | sort -u); do
     echo "$names" | grep -qx "$name" || fail "$page names $name, which $contract does not define"
   done
+  fields=$(find "$contract" -name '*.proto' -exec sed -nE 's/^ *(optional |repeated )?([A-Za-z0-9_.]+|map<[^>]*>) +([a-z][a-z0-9_]*) = [0-9].*/\3/p' {} +)
+  for field in $(grep -ohE '`[a-z][a-z0-9]*(_[a-z0-9]+)+`' "$page" | tr -d '`' | sort -u); do
+    echo "$fields" | grep -qx "$field" || fail "$page names $field, which is no field of $contract"
+  done
+done
+
+for proto in $(find proto -name '*.proto'); do
+  page=docs/plugins/$(echo "$proto" | cut -d/ -f3).md
+  for value in $(awk '
+    $1 == "}" {prefix = ""}
+    $2 == "=" && $3 + 0 == 0 && sub(/UNSPECIFIED$/, "", $1) {prefix = $1; next}
+    prefix != "" && $2 == "=" && index($1, prefix) == 1 {print substr($1, length(prefix) + 1)}
+  ' "$proto"); do
+    grep -qF "\`$value\`" "$page" || fail "$page does not name $value, a value of an enum in $proto"
+  done
 done
 
 exit "$failed"

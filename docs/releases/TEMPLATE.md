@@ -14,7 +14,7 @@ or "Nothing: copy the folders again.">
 ## Breaking changes
 
 <One line starting with "- " for each thing that no longer works as before, in the `.proto` files or in the
-written behaviour, or "None.">
+written behaviour, naming its package in backticks, or "None.">
 
 ## Added
 
