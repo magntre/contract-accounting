@@ -49,6 +49,9 @@ done
 
 defined=' '
 for proto in $(find proto -name '*.proto'); do
+  if sed -E 's/"([^"\\]|\\.)*"//g' "$proto" | grep -nE '//|/\*' >&2; then
+    fail "$proto has a comment: behaviour is written in docs/plugins"
+  fi
   package=$(sed -n 's/^package \(.*\);$/\1/p' "$proto")
   methods=$(awk '/^service /{service=$2} /^ *rpc /{split($2, name, "("); print service "/" name[1]}' "$proto")
   for method in $methods; do
@@ -68,6 +71,15 @@ for method in $documented; do
     *" $method "*) ;;
     *) fail "docs/plugins has $method, which no .proto file defines" ;;
   esac
+done
+
+for page in docs/plugins/*.md; do
+  contract=proto/magntre/$(basename "$page" .md)
+  [ -d "$contract" ] || contract=proto
+  names=$(find "$contract" -name '*.proto' -exec sed -nE 's/^ *(message|enum|service|rpc) +([A-Za-z0-9_]+).*/\2/p' {} +)
+  for name in $(grep -ohE '`[A-Z][A-Za-z0-9]*[a-z][A-Za-z0-9]*`' "$page" | tr -d '`' | sort -u); do
+    echo "$names" | grep -qx "$name" || fail "$page names $name, which $contract does not define"
+  done
 done
 
 exit "$failed"
