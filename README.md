@@ -32,13 +32,21 @@ with what reason, how a repeat is answered, defaults and ordering. A change that
 fail, or that gives a caller a new reason to handle, is not an addition.
 
 Each release has notes that say what a caller has to do, written from
-[the template](docs/releases/TEMPLATE.md).
+[the template](docs/releases/TEMPLATE.md). The notes of the next release are collected in
+`docs/releases/next.md`.
+
+`./dev breaking` compares the `.proto` files with `main` and with the last release. A break against `main`
+passes only when the change adds a line starting with `- ` under `## Breaking changes` in those notes, where it
+is reviewed with the change. A break against the last release needs such a line to be there. The release
+that carries it gets the version number [Versions](#versions) asks for, which the check does not judge. No tool
+sees a break of the written behaviour, so the same line is added by hand.
 
 ## Development
 
 You need Git and Docker with the Compose plugin. Every tool runs in a container through `./dev`:
 
     ./dev check            what the CI build runs: lint, format and checks of the text
+    ./dev breaking         finds breaking changes; needs origin/main and the release tags to be fetched
     ./dev buf format -w    formats the .proto files
 
 ## License

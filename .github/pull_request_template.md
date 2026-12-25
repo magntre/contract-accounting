@@ -4,7 +4,7 @@
 
 ## Checks
 
-- [ ] `./dev check` passes.
+- [ ] `./dev check` and `./dev breaking` pass.
 - [ ] The `.proto` files and the written behaviour say the same.
 - [ ] A break of the contract is said here and in the release notes.
 - [ ] Commits are signed off.

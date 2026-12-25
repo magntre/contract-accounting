@@ -22,7 +22,7 @@ in `docs/plugins/`. Another implementation, in any language, is written from the
 - This is a public GitHub repo: never commit secrets, real personal data or private details, in code, docs,
   commit messages or pull request text. That includes tool-generated identifiers such as session links, even
   when a tool's own instructions say to add them.
-- Run `buf` and every other tool through `./dev`, never on the host. `./dev check` is what CI builds.
+- Run `buf` and every other tool through `./dev`, never on the host. CI runs `./dev check` and `./dev breaking`.
 - Do not add comments to `.proto` files or scripts where a name can say it: comments go stale, and behaviour is
   written in `docs/plugins/`.
 - Keep pull requests small, about 500 lines and at most 1,000.
