@@ -1,0 +1,22 @@
+name: magntre-contract-accounting
+
+services:
+  buf:
+    image: bufbuild/buf:1.76.0@sha256:d81ef436d89faaffda2f5241ebccc9e4a5a9c3aed626a2dab1a54086b01487ed
+    network_mode: none
+    working_dir: /work
+    volumes:
+      - .:/work
+      - ./.git:/work/.git:ro
+      - ./.github:/work/.github:ro
+      - ./compose.yaml:/work/compose.yaml:ro
+      - ./dev:/work/dev:ro
+      - ./scripts:/work/scripts:ro
+      - ./.claude:/work/.claude:ro
+      - ./.review:/work/.review:ro
+    entrypoint: ["buf"]
+
+  check:
+    extends:
+      service: buf
+    entrypoint: ["sh", "scripts/check.sh"]

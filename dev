@@ -1,0 +1,26 @@
+#!/bin/sh
+set -eu
+
+root=$(cd "$(dirname "$0")" && pwd)
+
+if [ $# -eq 0 ]; then
+  echo "usage: ./dev <tool> [args...]   (tools: buf and check)" >&2
+  exit 2
+fi
+
+case "$1" in
+  -*)
+    echo "dev: the first argument must be a tool name, not an option: $1" >&2
+    exit 2
+    ;;
+esac
+
+mkdir -p "$root/.claude" "$root/.review" "$root/.github"
+
+# A linked worktree keeps its git data in the main checkout, at a path the container does not have.
+if [ -f "$root/.git" ]; then
+  common=$(cd "$root" && cd "$(git rev-parse --git-common-dir)" && pwd)
+  set -- -v "$common:$common:ro" "$@"
+fi
+
+exec docker compose --env-file /dev/null -f "$root/compose.yaml" run --rm "$@"

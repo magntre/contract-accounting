@@ -1,0 +1,66 @@
+#!/bin/sh
+set -eu
+
+git config --global --add safe.directory '*'
+
+buf lint
+buf format -d --exit-code
+
+failed=0
+fail() {
+  echo "check: $*" >&2
+  failed=1
+}
+
+files=$(git ls-files --cached --others --exclude-standard)
+
+for file in $files; do
+  [ -f "$file" ] && [ "$file" != LICENSE ] || continue
+  if grep -n '[[:space:]]$' "$file" >&2; then
+    fail "$file has trailing white space"
+  fi
+done
+
+anchors() {
+  sed -n 's/^##* //p' "$1" | tr 'A-Z' 'a-z' | sed 's/[^a-z0-9 _-]//g; s/ /-/g'
+}
+
+for page in $files; do
+  case "$page" in *.md) ;; *) continue ;; esac
+  for link in $(grep -o '](\([^)]*\))' "$page" | sed 's/^](//; s/)$//'); do
+    case "$link" in *:*) continue ;; esac
+    path=${link%%#*}
+    target=$page
+    [ -z "$path" ] || target=$(dirname "$page")/$path
+    if [ ! -e "$target" ]; then
+      fail "$page links to $link, which is not there"
+    elif [ "$path" != "$link" ]; then
+      anchors "$target" | grep -qxF -- "${link#*#}" || fail "$page links to $link, which has no such heading"
+    fi
+  done
+done
+
+defined=' '
+for proto in $(find proto -name '*.proto'); do
+  package=$(sed -n 's/^package \(.*\);$/\1/p' "$proto")
+  methods=$(awk '/^service /{service=$2} /^ *rpc /{split($2, name, "("); print service "/" name[1]}' "$proto")
+  for method in $methods; do
+    defined="$defined$method $package.$method "
+    scopes=$(cat docs/plugins/*.md | grep '^| `[a-z_]*\.[a-z_]*` |' | grep -o "\`$method\`" | wc -l)
+    [ "$scopes" -eq 1 ] || fail "$method is in $scopes scopes of docs/plugins, not in one"
+    grep -qFx "### \`$package.$method\`" docs/plugins/*.md || fail "docs/plugins has no section for $package.$method"
+  done
+done
+
+documented=$({
+  sed -n 's/^### `\([^`]*\/[^`]*\)`$/\1/p' docs/plugins/*.md
+  grep -h '^| `[a-z_]*\.[a-z_]*` |' docs/plugins/*.md | grep -o '`[A-Za-z0-9]*/[A-Za-z0-9]*`' | tr -d '`'
+})
+for method in $documented; do
+  case "$defined" in
+    *" $method "*) ;;
+    *) fail "docs/plugins has $method, which no .proto file defines" ;;
+  esac
+done
+
+exit "$failed"
