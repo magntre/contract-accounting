@@ -16,6 +16,11 @@ services:
       - ./.review:/work/.review:ro
     entrypoint: ["buf"]
 
+  breaking:
+    extends:
+      service: buf
+    entrypoint: ["sh", "scripts/breaking.sh"]
+
   check:
     extends:
       service: buf

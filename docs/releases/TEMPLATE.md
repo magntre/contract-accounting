@@ -13,7 +13,8 @@ or "Nothing: copy the folders again.">
 
 ## Breaking changes
 
-<What no longer works as before, in the `.proto` files or in the written behaviour, or "None.">
+<One line starting with "- " for each thing that no longer works as before, in the `.proto` files or in the
+written behaviour, or "None.">
 
 ## Added
 
