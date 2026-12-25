@@ -8,6 +8,7 @@ under [Versions](../../README.md#versions). A server may offer one contract and 
 | Page | Package |
 |---|---|
 | [Bank lines](bank.md) | `magntre.bank.v1` |
+| [Invoices](invoices.md) | `magntre.invoices.v1` |
 
 ## Calling
 

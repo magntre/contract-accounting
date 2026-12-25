@@ -8,6 +8,7 @@ Each contract is a proto package of its own, so that someone can implement only 
 | Contract | Package | What it is for |
 |---|---|---|
 | [Bank lines](docs/plugins/bank.md) | `magntre.bank.v1` | a plugin that reads a bank account elsewhere hands its lines over |
+| [Invoices](docs/plugins/invoices.md) | `magntre.invoices.v1` | a billing system hands over its contacts, issued invoices and their payments |
 
 A contract is two things, which together are all that an implementation or a caller in any language gets: the
 `.proto` files in [`proto/`](proto) and the [written behaviour](docs/plugins/README.md). There is no server,

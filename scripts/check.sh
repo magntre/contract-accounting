@@ -21,6 +21,13 @@ for file in $files; do
   fi
 done
 
+if grep -rniwE 'float|double|floatvalue|doublevalue' proto >&2; then
+  fail "proto has a floating-point type: money is text"
+fi
+if grep -rniE 'tenant[a-z0-9_]* *=' proto >&2; then
+  fail "proto has a tenant field: the tenant comes from the token"
+fi
+
 anchors() {
   sed -n 's/^##* //p' "$1" | tr 'A-Z' 'a-z' | sed 's/[^a-z0-9 _-]//g; s/ /-/g'
 }
