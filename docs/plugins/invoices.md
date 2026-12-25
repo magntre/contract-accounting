@@ -25,6 +25,7 @@ are each 1 to 128 ASCII characters from 0x20 to 0x7E. An implementation treats t
 
 A date is a day of the calendar written `YYYY-MM-DD`, the business's local date: `1900-01-01` or later, and no later
 than the day after today in the organisation's time zone, which is set in the accounting system.
+[`due_date`](#the-due-date) alone may be later than that.
 
 A time is written as RFC 3339 writes it: `2026-04-01T09:00:00Z`, with seconds up to 59, an optional fraction of at
 most nine digits, and `Z` or an offset written `+hh:mm` or `-hh:mm`, such as `+12:00`, with `T` and `Z` in capitals.
@@ -100,6 +101,7 @@ after a failure keeps its `sent_at`.
 | `tax_total` | the GST in `total`; zero or more |
 | `closed` | true when the billing system counts the invoice as paid |
 | `lines` | at most 200 |
+| `due_date` | the day the invoice is to be paid by, or empty: see [the due date](#the-due-date) |
 
 The spaces dropped from the ends of `number` are every character of category Zs, U+0020 and U+00A0 among them, and
 U+2028, U+2029 and U+FEFF. Spaces inside it count, and a control character anywhere in it is `BAD_VALUE`.
@@ -151,16 +153,16 @@ row that matches decides. Content and payments are compared with what was last a
 |---|---|---|
 | a `sent_at` earlier than the newest kept one's, held or accepted | nothing | `STALE` |
 | nothing accepted under the `invoice.id`, and no [reason below](#held) applies | the invoice and its payments are booked, unless [the opening date](#the-opening-date) says otherwise | `ACCEPTED` |
-| the [same content](#same-content) | nothing | `UNCHANGED` |
+| the [same content](#same-content) | nothing is booked; [the due date](#the-due-date) is taken | `UNCHANGED` |
 | an accepted payment is missing | nothing is booked | `HELD`, `PAYMENT_REMOVED` |
-| a field of the invoice or of an accepted payment differs, except `closed` going from false to true | nothing is booked | `HELD`, `CHANGED` |
+| a field of the invoice or of an accepted payment differs, except `due_date`, and `closed` going from false to true | nothing is booked | `HELD`, `CHANGED` |
 | payments are added, `closed` goes from false to true, or both, and no [reason below](#held) applies | the new payments are booked | `ACCEPTED` |
 
 ##### Same content
 
 The same content is the same fields of the invoice, `closed` included, the same lines in the same order, and the same
 payments, each with its `fee`, and the same `credit_notes`, `applied_credits` and `refunds`; the order of these four
-lists does not count. The contact and `sent_at` are not part of it: a new contact with an unchanged invoice is stored and answers `UNCHANGED`.
+lists does not count. The contact, `due_date` and `sent_at` are not part of it: a new contact with an unchanged invoice is stored and answers `UNCHANGED`.
 
 A repeat of a request therefore answers `UNCHANGED` where the first answered `ACCEPTED`, or `STALE` once a delivery with a
 later `sent_at` is kept, and books nothing twice.
@@ -176,6 +178,24 @@ content.
 A delivery whose `sent_at` breaks its rule, by being absent, not a time or too far ahead of the clock, is `HELD`,
 `BAD_VALUE`, and neither its `sent_at` nor its contact counts. It, and one held only because of its contact, is judged
 afresh when sent again with that put right.
+
+##### The due date
+
+`due_date` is written as a date is: any day from `billing_date` on, however far ahead. It is empty when the billing
+system does not know it: neither side works one out from `billing_date`, payment terms or anything else.
+
+It books nothing and holds nothing. One that is not such a day is no `BAD_VALUE`: it is not kept, as if it were empty,
+and nothing in the answer says so.
+
+A caller that knows it sends it with every delivery. An accepted invoice has the due date of the newest delivery of it
+that was answered `ACCEPTED` or `UNCHANGED`: a later one with another replaces it, and one with none takes back what
+an earlier one gave. The `sent_at` of an `UNCHANGED` delivery counts as kept, so
+an older one that arrives after it is `STALE`. Of two such deliveries with an equal `sent_at`, the one taken in later counts.
+
+A held delivery keeps its own due date, which the invoice gets only when a person releases or accepts that delivery.
+Until then an accepted invoice keeps the one it has. A delivery [answered as held](#held) for its content, with a
+`sent_at` later than that of the newest kept one, counts as kept too, and only the held delivery's due date changes,
+to its own or none. One with an earlier or an equal `sent_at` changes no due date.
 
 ##### Held
 
