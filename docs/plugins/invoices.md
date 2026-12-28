@@ -153,16 +153,16 @@ row that matches decides. Content and payments are compared with what was last a
 |---|---|---|
 | a `sent_at` earlier than the newest kept one's, held or accepted | nothing | `STALE` |
 | nothing accepted under the `invoice.id`, and no [reason below](#held) applies | the invoice and its payments are booked, unless [the opening date](#the-opening-date) says otherwise | `ACCEPTED` |
-| the [same content](#same-content) | nothing is booked; [the due date](#the-due-date) is taken | `UNCHANGED` |
+| the [same content](#same-content), [left-out payments](#held) apart | nothing is booked; [the due date](#the-due-date) is taken | `UNCHANGED` |
 | an accepted payment is missing | nothing is booked | `HELD`, `PAYMENT_REMOVED` |
 | a field of the invoice or of an accepted payment differs, except `due_date`, and `closed` going from false to true | nothing is booked | `HELD`, `CHANGED` |
-| payments are added, `closed` goes from false to true, or both, and no [reason below](#held) applies | the new payments are booked | `ACCEPTED` |
+| payments not [left out](#held) are added, `closed` goes from false to true, or both, and no [reason below](#held) applies | the new payments are booked | `ACCEPTED` |
 
 ##### Same content
 
 The same content is the same fields of the invoice, `closed` included, the same lines in the same order, and the same
 payments, each with its `fee`, and the same `credit_notes`, `applied_credits` and `refunds`; the order of these four
-lists does not count. The contact, `due_date` and `sent_at` are not part of it: a new contact with an unchanged invoice is stored and answers `UNCHANGED`.
+lists does not count. A payment [left out](#held) is not compared. The contact, `due_date` and `sent_at` are not part of it: a new contact with an unchanged invoice is stored and answers `UNCHANGED`.
 
 A repeat of a request therefore answers `UNCHANGED` where the first answered `ACCEPTED`, or `STALE` once a delivery with a
 later `sent_at` is kept, and books nothing twice.
@@ -172,12 +172,12 @@ restored from a backup. This relies on the billing system never changing them, a
 makes by hand.
 
 Two invoices with one `number`, or with one payment `gateway` and `id`, are never both accepted, also when they arrive
-at the same time. A held invoice reserves neither: both are checked again when it is released or sent with other
+at the same time; a [left-out](#held) payment does not count here. A held invoice reserves neither: both are checked again when it is released or sent with other
 content.
 
 A delivery whose `sent_at` breaks its rule, by being absent, not a time or too far ahead of the clock, is `HELD`,
 `BAD_VALUE`, and neither its `sent_at` nor its contact counts. It, and one held only because of its contact, is judged
-afresh when sent again with that put right.
+afresh when sent again with that put right, unless a person [dismissed](#held) it.
 
 ##### The due date
 
@@ -204,6 +204,34 @@ with the same reason, makes no second item and books nothing, also after its cau
 released or accepted, the repeat answers `UNCHANGED`. A delivery with other content is judged afresh and replaces the
 held one.
 
+A person in the accounting system may instead dismiss a held delivery, and it is then not booked. Its `sent_at` still counts as
+kept. The same content sent
+again, whatever its `sent_at`, makes no new item for a person and answers `HELD` with the reason it was held for, unless
+the invoice was accepted and nothing in it differs from that but payments now left out, as below.
+That holds also for one that was held for its `sent_at` or its contact and now comes with a good one. A dismissal never
+makes a good copy of accepted content answer `HELD`: where the dismissed content is what was accepted, a good copy
+answers `UNCHANGED`, and one still broken `HELD` with the reason the dismissed one was held for.
+
+If nothing was accepted under that `invoice.id`, a later delivery with other content answers `HELD`,
+`DISMISSED_BEFORE`, and is booked only if a person releases it. From then the `invoice.id` is as any other accepted one.
+
+If the invoice was accepted before, the payments of the held delivery that are not booked are left out: a later
+delivery is judged without each of them that comes, under the same `gateway` and `id`, with the same `date`, `amount`,
+currency, `applied_amount` and `fee`, an absent `applied_amount` counting as equal to `amount`. So it may answer
+`ACCEPTED` or `UNCHANGED` although that payment is not booked, and the dismissed content itself answers `UNCHANGED`
+where nothing else in it differs from what was accepted. A left-out payment that is still carried counts as paid for `UNPAID_CLOSED`, not for
+`OVERPAID`. One that comes with other values answers `HELD`, `DISMISSED_BEFORE`, and a person books it or leaves it out
+again. A delivery that no longer has it does not count it as paid, and is not `PAYMENT_REMOVED` for that.
+
+A payment of a dismissed delivery that is not booked does not hold its `gateway` and `id`: another invoice can be
+accepted and booked with them, and a later delivery that still carries it as it was left out is judged without it all
+the same.
+
+An invoice answered `ACCEPTED` that the books then could not take can also be left out of them by a person. The same content sent
+again then answers `UNCHANGED`. Any other delivery of it answers `HELD`, `DISMISSED_BEFORE`, and releasing it books the
+invoice with what came with it. One that differs only by `closed` going to true, with no payment, is answered like that
+too and makes no new item for a person.
+
 A new delivery that cannot be booked is also answered `HELD`. `held_reason` says why, and is empty for any other
 answer. Of several reasons one is given; which is not specified. A caller takes a `held_reason` it does not know as
 `HELD` like any other.
@@ -219,12 +247,13 @@ What is paid is the sum of the payments' `applied_amount`, or of `amount` where 
 | `UNPAID_CLOSED` | `closed`, and less than `total` is paid |
 | `OVERPAID` | more than `total` is paid |
 | `NUMBER_IN_USE` | another accepted invoice of the tenant sent through this contract has the `number` |
-| `PAYMENT_ID_IN_USE` | another accepted invoice of the tenant has a payment with that `gateway` and `id`, or two of the request do |
+| `PAYMENT_ID_IN_USE` | another accepted invoice of the tenant has a payment with that `gateway` and `id`, not one [left out](#held), or two of the request do |
 | `UNKNOWN_GATEWAY` | no clearing account is set for the payment's gateway and currency |
 | `NO_APPLIED_AMOUNT` | a payment in another currency has no `applied_amount` |
 | `CURRENCY_OFF` | the implementation does not take the currency. One that is not three capital letters is `BAD_VALUE` |
 | `NO_RATE` | the invoice is in another currency than the one the books are kept in, and the implementation has no exchange rate for its `billing_date` or a payment's `date` |
 | `BEFORE_OPENING_UNMATCHED` | see [the opening date](#the-opening-date) |
+| `DISMISSED_BEFORE` | a person [dismissed](#held) this invoice, left out a payment that now comes with other values, or left an accepted invoice out of the books |
 | `CREDIT_NOT_SUPPORTED` | the delivery has `credit_notes` or `applied_credits` |
 | `REFUND_NOT_SUPPORTED` | it has `refunds` |
 | `FEE_NOT_SUPPORTED` | a payment has a `fee` |
