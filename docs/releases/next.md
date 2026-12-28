@@ -2,7 +2,7 @@
 
 ## What a caller has to do
 
-Nothing: this is the first release.
+Nothing: this is the first release. A caller written against `main` reads Breaking changes below.
 
 ## What an implementation has to do
 
@@ -10,7 +10,9 @@ Nothing: this is the first release.
 
 ## Breaking changes
 
-None.
+- `magntre.payroll.v1`, written behaviour only, against `main`: a run for a locked day, a new one or a correction, can stay
+  `SAVED` instead of being refused, and a correction dated in a locked period of a run with nothing booked can be refused or kept, where
+  it was booked. A caller handles both as the state table says, and names the posting that still stands in `replaces`.
 
 ## Added
 

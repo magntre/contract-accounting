@@ -89,14 +89,16 @@ how far it is:
 | `state` | `reason` | When |
 |---|---|---|
 | `HELD` | `UNMAPPED_ROLE` | no account is set for a role of the posting |
-| `REFUSED` | `PERIOD_LOCKED` | `pay_date` is in a locked period and [no exception](#locked-periods) applies |
+| `REFUSED` | `PERIOD_LOCKED` | `pay_date` is in a locked period, [no exception](#locked-periods) applies and the implementation will not book it later |
 | `REFUSED` | `REPLACED` | another posting replaced it before it was booked |
 
 An implementation always sets `state`, and `reason` is empty with `SAVED` and `BOOKED`. A caller takes a `reason` it
 does not know as its `state` says, and a `state` it does not know as `SAVED`. A caller keeps the request and sends it
 again, waiting longer before each new try up to a longest wait of its choosing, until the answer is `BOOKED` or
 `REFUSED`. Until then it does not send the same run under another `id` without `replaces`, which could book it twice. A
-`SAVED` answer does not say that the posting will be booked: a period can be locked between saving and booking.
+`SAVED` answer does not say that the posting will be booked: a period can be locked between saving and booking. One
+[kept for a locked day](#locked-periods) can stay `SAVED` until a person acts, however long that takes: the caller goes
+on asking, and sends a change of the run with `replaces`.
 
 `booked_date` is the date of the entry made from the `lines`, and `reversal_date` the date of the entry that reverses
 the replaced posting. Both are written as `pay_date` is, and each is absent until `state` is `BOOKED`, and when there is
@@ -125,7 +127,7 @@ that is known, and then reverses it.
 is refused `PERIOD_LOCKED`. A posting with no lines cannot be named in `replaces`: after a reversal alone, the run is
 sent again without it. A request that names any other posting is refused. Of requests that arrive together to replace
 one posting, one is saved, and the others are refused `NOT_STANDING` like any later one. A posting refused
-`PERIOD_LOCKED` replaces nothing: the one it named still stands.
+`PERIOD_LOCKED` replaces nothing: the one it named still stands, and the next change of the run names that one.
 
 A replacement that is not booked yet can be replaced too. The new posting takes over its place: what that one would have
 reversed, the new one reverses.
@@ -135,16 +137,21 @@ reversed, the new one reverses.
 The books are locked up to and including a day. A day after it is open, and the first open day is the day after it. This
 is judged when an entry is booked, not when the posting is saved.
 
-A posting without `replaces` whose `pay_date` is locked is refused, `PERIOD_LOCKED`.
+A posting with lines whose `pay_date` is locked, and that no exception below covers, is not booked on that day while it
+is locked. An implementation either refuses it, `PERIOD_LOCKED`, or keeps it `SAVED` while a person can still have it
+booked: on `pay_date` if that is open again, and otherwise on the first open day. The `BOOKED` answer gives the day in
+`booked_date`. A kept one can be named in `replaces` like any other that is not booked, and a replacement with no lines
+withdraws it: the kept one answers `REFUSED`, `REPLACED` once that replacement is `BOOKED`, which is at once when there
+is nothing to reverse.
 
-A correction or reversal of a posting whose date has been locked since is not refused. The date of a posting is its
-`booked_date`, or its `pay_date` while it has none. The reversal is booked on the first open day instead of the date of
-the reversed entry, and the new entry on the first open day when `pay_date` is locked too. The answer says the dates
-used and names the replaced posting.
+A correction or reversal is not refused, and waits for no person, when the entry it reverses is booked and that entry's
+date has been locked since. The reversal is booked on the first open day instead of that date, and the new entry on the first
+open day when `pay_date` is locked too. The answer says the dates used and names the replaced posting.
 
-When the date of the replaced posting is open, a correction with a locked `pay_date` ends `REFUSED`, `PERIOD_LOCKED`, as
-any other posting does, and nothing is reversed. Once the reversal of a correction is booked, though, a lock set since
-does not refuse the correction: its new entry goes to the first open day.
+Any other correction with lines and a locked `pay_date` is refused or kept like a posting without `replaces`: one with nothing
+booked to reverse, and one whose entry to reverse has an open date. While it is not booked, nothing is reversed.
+Once its reversal is booked, though, a lock set since neither refuses nor keeps it: its new entry goes to the first open
+day.
 
 #### The opening date
 
