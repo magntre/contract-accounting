@@ -36,6 +36,9 @@ Books one pay run, or replaces one sent before. A run with nothing to book is no
 | `currency` | required: the ISO 4217 code, three capital letters, of the currency the books are kept in |
 | `lines` | at most one for each [role](#roles), and no other role; may be empty only with `replaces` |
 | `replaces` | absent, or the `id` of the posting this one takes the place of, written as `id` is |
+| `period_from`, `period_to` | both absent, or both present: the first and last day of the pay period, written as `pay_date` is, `period_from` not after `period_to`; no rule ties them to `pay_date` |
+
+The period changes no entry. An implementation may show it to tell one run from another.
 
 A line has a `role`, an `amount` and, optionally, a `due_date`. `amount` is in the currency's smallest unit, as text,
 `[1-9][0-9]*` of at most 15 digits: a role with nothing to book has no line. Never read or write it through a
@@ -69,7 +72,8 @@ The debits of a posting add up to its credits.
 
 An `id` names one posting within the tenant, whoever sends it, for ever, compared byte by byte: any caller with the
 scope can repeat or replace it. Its content is `pay_date`, `currency`, `replaces` and the lines, whose order does not
-count. A request with the `id` and content of a saved posting books nothing again and answers that posting's state now,
+count. The period is not part of it: a repeat with another period, or none, is not refused for that, and changes
+nothing held. The period of a posting is the one it was saved with, and none when it was saved with none. A request with the `id` and content of a saved posting books nothing again and answers that posting's state now,
 whatever has changed since. A booked posting stays `BOOKED` when a later one reverses it. With other content the request
 is refused `ID_IN_USE`. Of requests that arrive together with one `id`, one content is saved, and a request with another
 is refused `ID_IN_USE` like any later one.

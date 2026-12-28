@@ -22,3 +22,5 @@ Nothing: this is the first release.
 - `magntre.invoices.v1`: an invoice's optional `due_date`, which books nothing and which a later delivery
   replaces or takes back.
 - `magntre.payroll.v1` with `PostPayRun`, the scope `accounting.payroll` and its roles, states and reasons.
+- `magntre.payroll.v1`: a pay run's optional `period_from` and `period_to`, which book nothing and are no part of
+  what makes a repeat the same.
